@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nonaa App</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* تصفير الإعدادات ومنع الحركة الجانبية */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; touch-action: manipulation; }
+        html, body { 
+            width: 100%; 
+            height: 100%; 
+            overflow: hidden; /* بيمنع الصفحة كلها تتحرك */
+            background: #fff;
+            position: fixed; /* بيخلي الموقع ثابت في مكانه */
+        }
+
+        body { display: flex; flex-direction: column; }
+
+        /* الهيدر العلوي */
+        .app-header { 
+            background: #008069; 
+            color: white; 
+            padding: 10px 15px; 
+            height: 80px;
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center;
+            flex-shrink: 0; /* بيمنع الهيدر إنه يصغر */
+        }
+        .header-top { display: flex; justify-content: space-between; align-items: center; }
+        #my-id { font-size: 10px; color: #dcf8c6; margin-top: 5px; background: rgba(0,0,0,0.1); padding: 2px 5px; border-radius: 5px; width: fit-content; }
+
+        /* منطقة الاستوريهات */
+        .stories-bar {
+            display: flex;
+            padding: 10px;
+            gap: 15px;
+            overflow-x: auto; /* بتتحرك يمين وشمال بس */
+            border-bottom: 1px solid #eee;
+            background: #fff;
+            flex-shrink: 0;
+        }
+        .stories-bar::-webkit-scrollbar { display: none; }
+        .story { display: flex; flex-direction: column; align-items: center; min-width: 60px; }
+        .story-circle { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #00a884; padding: 2px; }
+        .story span { font-size: 11px; margin-top: 4px; color: #333; }
+
+        /* منطقة الشات - هي الوحيدة اللي بتتحرك سكرول */
+        #chat-main { 
+            flex: 1; 
+            overflow-y: auto; 
+            background: #e5ddd5 url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcd4e72.png');
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            gap: 10px;
+        }
+        
+        .msg { padding: 8px 12px; border-radius: 10px; max-width: 80%; font-size: 14px; line-height: 1.4; }
+        .sent { background: #dcf8c6; align-self: flex-start; border-top-left-radius: 0; }
+        .received { background: #fff; align-self: flex-end; border-top-right-radius: 0; }
+        .msg img, .msg video { width: 100%; border-radius: 8px; margin-top: 5px; }
+
+        /* منطقة الإدخال تحت */
+        .input-footer {
+            background: #f0f0f0;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .input-row { display: flex; align-items: center; gap: 10px; }
+        .input-row input { flex: 1; padding: 10px 15px; border-radius: 25px; border: none; outline: none; font-size: 15px; }
+        .id-input { font-size: 11px; padding: 5px 10px; border-radius: 10px; border: 1px solid #ccc; width: 100%; }
+        .icon-btn { color: #54656f; font-size: 22px; cursor: pointer; }
+
+        /* شاشة الفيديو الكاملة */
+        #video-overlay { 
+            display: none; 
+            position: fixed; 
+            top: 0; left: 0; width: 100%; height: 100%; 
+            background: #000; z-index: 9999; 
+            flex-direction: column;
+        }
+        #remote-v { width: 100%; height: 100%; object-fit: cover; }
+        #local-v { width: 90px; height: 130px; position: absolute; top: 20px; right: 20px; border-radius: 10px; border: 2px solid white; object-fit: cover; }
+        .hangup { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); background: red; color: white; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 25px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-header">
+        <div class="header-top">
+            <span>Nonaa 🤍</span>
+            <div>
+                <i class="fas fa-video" style="margin-left: 20px;" onclick="callUser()"></i>
+                <i class="fas fa-ellipsis-v"></i>
+            </div>
+        </div>
+        <div id="my-id">ID الخاص بك: جاري التحميل...</div>
+    </div>
+
+    <div class="stories-bar">
+        <div class="story"><div class="story-circle" style="display:flex;align-items:center;justify-content:center"><i class="fas fa-plus"></i></div><span>قصتي</span></div>
+        <div class="story"><img src="https://via.placeholder.com/50" class="story-circle"><span>نونه</span></div>
+        <div class="story"><img src="https://via.placeholder.com/50" class="story-circle"><span>رماني</span></div>
+    </div>
+
+    <div id="chat-main">
+        <div class="msg received">أهلاً يا نونه! ابعتي الـ ID بتاعك لرماني عشان يكلمك.</div>
+    </div>
+
+    <div class="input-footer">
+        <input type="text" id="target-id" class="id-input" placeholder="حط ID الطرف التاني هنا عشان تكلمه">
+        <div class="input-row">
+            <label for="file-in"><i class="fas fa-paperclip icon-btn"></i></label>
+            <input type="file" id="file-in" style="display:none" onchange="handleFile(this)">
+            <input type="text" id="msg-in" placeholder="اكتب رسالة...">
+            <i class="fas fa-paper-plane icon-btn" style="color:#008069" onclick="sendMsg()"></i>
+        </div>
+    </div>
+
+    <div id="video-overlay">
+        <video id="remote-v" autoplay></video>
+        <video id="local-v" autoplay muted></video>
+        <div class="hangup" onclick="endCall()"><i class="fas fa-phone-slash"></i></div>
+    </div>
+
+    <script>
+        const peer = new Peer();
+        let conn, currentCall;
+
+        peer.on('open', id => document.getElementById('my-id').innerText = "ID الخاص بك: " + id);
+
+        peer.on('connection', c => { conn = c; setupConn(); });
+        
+        peer.on('call', call => {
+            if(confirm("مكالمة فيديو واردة، ترد؟")) {
+                navigator.mediaDevices.getUserMedia({video:true, audio:true}).then(stream => {
+                    showVideo(stream);
+                    call.answer(stream);
+                    currentCall = call;
+                    call.on('stream', rs => document.getElementById('remote-v').srcObject = rs);
+                });
+            }
+        });
+
+        function sendMsg() {
+            const tid = document.getElementById('target-id').value;
+            const txt = document.getElementById('msg-in').value;
+            if(!tid || !txt) return;
+            if(!conn || conn.peer !== tid) conn = peer.connect(tid);
+            
+            setTimeout(() => {
+                conn.send({t:'txt', d:txt});
+                addMsg(txt, 'sent');
+                document.getElementById('msg-in').value = "";
+            }, 500);
+        }
+
+        function handleFile(input) {
+            const tid = document.getElementById('target-id').value;
+            const file = input.files[0];
+            if(!file || !tid) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const type = file.type.startsWith('image') ? 'img' : 'vid';
+                if(!conn) conn = peer.connect(tid);
+                setTimeout(()=> {
+                    conn.send({t:type, d:e.target.result});
+                    addMsg(e.target.result, 'sent', type);
+                }, 1000);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function callUser() {
+            const tid = document.getElementById('target-id').value;
+            if(!tid) return alert("حط ID الطرف التاني");
+            navigator.mediaDevices.getUserMedia({video:true, audio:true}).then(stream => {
+                showVideo(stream);
+                const call = peer.call(tid, stream);
+                currentCall = call;
+                call.on('stream', rs => document.getElementById('remote-v').srcObject = rs);
+            });
+        }
+
+        function setupConn() {
+            conn.on('data', data => addMsg(data.d, 'received', data.t));
+        }
+
+        function addMsg(d, type, t='txt') {
+            const m = document.getElementById('chat-main');
+            let c = t==='txt' ? d : (t==='img' ? `<img src="${d}">` : `<video src="${d}" controls></video>`);
+            m.innerHTML += `<div class="msg ${type}">${c}</div>`;
+            m.scrollTop = m.scrollHeight;
+        }
+
+        function showVideo(s) {
+            document.getElementById('video-overlay').style.display = 'flex';
+            document.getElementById('local-v').srcObject = s;
+        }
+
+        function endCall() { location.reload(); }
+    </script>
+</body>
+</html>
